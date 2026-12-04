@@ -13,21 +13,25 @@
 
     // Initialize
     async function init() {
-        if (!window.electronAPI || !window.electronAPI.adBlockerStats) {
-            console.warn('Ad-blocker API not available');
-            return;
+        const hasElectron = Boolean(window.electronAPI && window.electronAPI.adBlockerStats);
+        if (hasElectron) {
+            await updateStats();
+            updateInterval = setInterval(updateStats, 2000);
+        } else {
+            // Web-mode fallback using localStorage
+            const saved = localStorage.getItem('adBlockerEnabled');
+            adBlockerEnabled = saved === null ? true : saved === 'true';
+            blockedCount = parseInt(localStorage.getItem('adBlockerBlockedCount') || '0', 10);
+            if (toggle) toggle.checked = adBlockerEnabled;
+            if (badge) {
+                badge.textContent = formatCount(blockedCount);
+                badge.style.display = 'inline-block';
+            }
         }
 
-        // Load initial state
-        await updateStats();
-
-        // Set up toggle listener
         if (toggle) {
             toggle.addEventListener('change', handleToggle);
         }
-
-        // Update stats every 2 seconds
-        updateInterval = setInterval(updateStats, 2000);
 
         console.log('Ad-blocker manager initialized');
     }
@@ -63,6 +67,16 @@
     // Handle toggle switch
     async function handleToggle(e) {
         const enabled = e.target.checked;
+
+        if (!window.electronAPI || !window.electronAPI.adBlockerToggle) {
+            adBlockerEnabled = enabled;
+            localStorage.setItem('adBlockerEnabled', String(enabled));
+            showToast(
+                enabled ? 'Ad-Blocker Enabled (Web Shield)' : 'Ad-Blocker Disabled',
+                enabled ? 'success' : 'info'
+            );
+            return;
+        }
 
         try {
             const result = await window.electronAPI.adBlockerToggle(enabled);

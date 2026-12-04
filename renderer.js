@@ -24,11 +24,14 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('address-bar').placeholder = 'Search or enter URL (Incognito)';
 
     // Add incognito indicator
-    const indicator = document.createElement('div');
-    indicator.innerHTML = '🕵️';
-    indicator.title = 'Incognito Mode';
-    indicator.style.cssText = 'margin-left: 10px; font-size: 20px; cursor: help;';
-    document.querySelector('.address-container').appendChild(indicator);
+    const addressContainer = document.querySelector('.address-container') || document.getElementById('controls');
+    if (addressContainer) {
+      const indicator = document.createElement('div');
+      indicator.innerHTML = '🕵️';
+      indicator.title = 'Incognito Mode';
+      indicator.style.cssText = 'margin-left: 10px; font-size: 20px; cursor: help;';
+      addressContainer.appendChild(indicator);
+    }
   }
 
   // Menu elements
@@ -74,43 +77,46 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   // --- Menu Toggle ---
-  menuButton.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isVisible = dropdownMenu.style.display === 'block';
-    dropdownMenu.style.display = isVisible ? 'none' : 'block';
-    menuButton.classList.toggle('active', !isVisible);
-  });
+  if (menuButton && dropdownMenu) {
+    menuButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isVisible = dropdownMenu.style.display === 'block';
+      dropdownMenu.style.display = isVisible ? 'none' : 'block';
+      menuButton.classList.toggle('active', !isVisible);
+    });
 
-  // Close menu when clicking outside
-  document.addEventListener('click', (e) => {
-    if (!dropdownMenu.contains(e.target) && e.target !== menuButton) {
-      dropdownMenu.style.display = 'none';
-      menuButton.classList.remove('active');
-    }
-  });
+    // Close menu when clicking outside
+    document.addEventListener('click', (e) => {
+      if (!dropdownMenu.contains(e.target) && e.target !== menuButton) {
+        dropdownMenu.style.display = 'none';
+        menuButton.classList.remove('active');
+      }
+    });
+  }
 
   // Menu item: New Incognito Tab
-  menuNewIncognito.addEventListener('click', () => {
-    // Open new incognito window
-    if (window.electronAPI && window.electronAPI.newIncognitoWindow) {
-      window.electronAPI.newIncognitoWindow();
-    } else {
-      console.error('Electron API not available');
-    }
-    dropdownMenu.style.display = 'none';
-    menuButton.classList.remove('active');
-  });
+  if (menuNewIncognito) {
+    menuNewIncognito.addEventListener('click', () => {
+      if (window.electronAPI && window.electronAPI.newIncognitoWindow) {
+        window.electronAPI.newIncognitoWindow();
+      } else {
+        console.error('Electron API not available');
+      }
+      if (dropdownMenu) dropdownMenu.style.display = 'none';
+      if (menuButton) menuButton.classList.remove('active');
+    });
+  }
 
   // Menu item: Password Manager
-  menuPasswordManager.addEventListener('click', () => {
-    dropdownMenu.style.display = 'none';
-    menuButton.classList.remove('active');
-
-    // Open password manager modal
-    if (window.passwordManager) {
-      window.passwordManager.open();
-    }
-  });
+  if (menuPasswordManager) {
+    menuPasswordManager.addEventListener('click', () => {
+      if (dropdownMenu) dropdownMenu.style.display = 'none';
+      if (menuButton) menuButton.classList.remove('active');
+      if (window.passwordManager) {
+        window.passwordManager.open();
+      }
+    });
+  }
 
 
   // --- Webview Event Listeners ---
@@ -171,9 +177,11 @@ window.addEventListener('DOMContentLoaded', () => {
   // Don't show banner by default to maximize screen space
   // banner.style.display = 'flex';
 
-  dismissBtn.addEventListener('click', () => {
-    banner.style.display = 'none';
-  });
+  if (dismissBtn && banner) {
+    dismissBtn.addEventListener('click', () => {
+      banner.style.display = 'none';
+    });
+  }
 
   // --- Error Banner Retry ---
   const retryBtn = document.getElementById('retry-error');
@@ -209,21 +217,25 @@ window.addEventListener('DOMContentLoaded', () => {
     permModal.style.display = 'block';
   });
 
-  allowBtn.onclick = () => {
-    if (currentPermissionRequest) {
-      currentPermissionRequest.request.allow();
-      permModal.style.display = 'none';
-      currentPermissionRequest = null;
-    }
-  };
+  if (allowBtn && permModal) {
+    allowBtn.onclick = () => {
+      if (currentPermissionRequest) {
+        currentPermissionRequest.request.allow();
+        permModal.style.display = 'none';
+        currentPermissionRequest = null;
+      }
+    };
+  }
 
-  denyBtn.onclick = () => {
-    if (currentPermissionRequest) {
-      currentPermissionRequest.request.deny();
-      permModal.style.display = 'none';
-      currentPermissionRequest = null;
-    }
-  };
+  if (denyBtn && permModal) {
+    denyBtn.onclick = () => {
+      if (currentPermissionRequest) {
+        currentPermissionRequest.request.deny();
+        permModal.style.display = 'none';
+        currentPermissionRequest = null;
+      }
+    };
+  }
 });
 
 // === FORM DETECTION AND AUTOFILL ===

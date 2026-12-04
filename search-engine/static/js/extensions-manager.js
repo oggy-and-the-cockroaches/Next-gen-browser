@@ -69,7 +69,7 @@ const ExtensionsManager = {
         this.codeInput.value = '// Generating code... please wait...';
 
         try {
-            const response = await fetch('http://127.0.0.1:5000/api/extensions/generate', {
+            const response = await fetch('/api/extensions/generate', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
@@ -139,7 +139,7 @@ const ExtensionsManager = {
 
     async loadExtensions() {
         try {
-            const response = await fetch('http://127.0.0.1:5000/api/extensions', {
+            const response = await fetch('/api/extensions', {
                 credentials: 'include'
             });
 
@@ -210,7 +210,7 @@ const ExtensionsManager = {
         }
 
         try {
-            const response = await fetch('http://127.0.0.1:5000/api/extensions', {
+            const response = await fetch('/api/extensions', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
@@ -231,7 +231,7 @@ const ExtensionsManager = {
 
     async toggleExtension(id, enabled) {
         try {
-            const response = await fetch(`http://127.0.0.1:5000/api/extensions/${id}/toggle`, {
+            const response = await fetch(`/api/extensions/${id}/toggle`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
@@ -256,7 +256,7 @@ const ExtensionsManager = {
         if (!confirm('Are you sure you want to delete this extension?')) return;
 
         try {
-            const response = await fetch(`http://127.0.0.1:5000/api/extensions/${id}`, {
+            const response = await fetch(`/api/extensions/${id}`, {
                 method: 'DELETE',
                 credentials: 'include'
             });
@@ -273,7 +273,7 @@ const ExtensionsManager = {
 
     async runEnabledExtensions() {
         try {
-            const response = await fetch('http://127.0.0.1:5000/api/extensions', {
+            const response = await fetch('/api/extensions', {
                 credentials: 'include'
             });
 
@@ -299,6 +299,14 @@ const ExtensionsManager = {
         }
     },
 
+    notifyNavigate(url) {
+        if (Array.isArray(window._extNavCallbacks)) {
+            window._extNavCallbacks.forEach(cb => {
+                try { cb(url); } catch (e) { console.error('Extension onNavigate error:', e); }
+            });
+        }
+    },
+
     escapeHtml(text) {
         const div = document.createElement('div');
         div.textContent = text;
@@ -307,12 +315,17 @@ const ExtensionsManager = {
 };
 
 // Simple Browser API for Extensions
+window._extNavCallbacks = [];
 window.browserAPI = {
     onNavigate: (callback) => {
-        // Hook into navigation (mock implementation for now)
-        console.log('Extension registered navigation listener');
+        if (typeof callback === 'function') {
+            window._extNavCallbacks.push(callback);
+        }
     },
-    alert: (msg) => alert('[Extension] ' + msg),
+    alert: (msg) => {
+        if (typeof showToast === 'function') showToast('[Extension] ' + msg, 'info');
+        else alert('[Extension] ' + msg);
+    },
     log: (msg) => console.log('[Extension] ' + msg)
 };
 

@@ -49,7 +49,7 @@ const HistoryManager = {
 
     async loadHistory() {
         try {
-            const response = await fetch('http://127.0.0.1:5000/api/history', {
+            const response = await fetch('/api/history', {
                 credentials: 'include'
             });
 
@@ -204,7 +204,7 @@ const HistoryManager = {
         }
 
         try {
-            const response = await fetch(`http://127.0.0.1:5000/api/history/${id}`, {
+            const response = await fetch(`/api/history/${id}`, {
                 method: 'DELETE',
                 credentials: 'include'
             });
@@ -234,7 +234,7 @@ const HistoryManager = {
         }
 
         try {
-            const response = await fetch('http://127.0.0.1:5000/api/history', {
+            const response = await fetch('/api/history', {
                 method: 'DELETE',
                 credentials: 'include'
             });
@@ -261,10 +261,12 @@ const HistoryManager = {
         // Close the modal
         this.close();
 
-        // Navigate to the URL in the active tab
-        const tab = getActiveTab();
-        if (tab) {
-            tab.loadUrl(url);
+        // Navigate or search in the active tab
+        if (typeof handleSearch === 'function') {
+            handleSearch(url);
+        } else {
+            const tab = getActiveTab();
+            if (tab) tab.loadUrl(url);
         }
     },
 

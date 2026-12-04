@@ -72,8 +72,15 @@
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
             </div>
-            <input type="text" id="address-bar" placeholder="Search the web or enter URL..." spellcheck="false"
+            <input type="text" id="address-bar" placeholder="Search the web or enter URL... (Ctrl+L)" spellcheck="false"
                 autocomplete="off" />
+            <button id="bookmark-button" class="address-action-btn" title="Bookmark this page (Ctrl+D)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
+            </button>
+            <div id="omnibox-suggestions" class="omnibox-suggestions" style="display: none;"></div>
         </div>
 
         <div class="menu-group">
@@ -110,6 +117,26 @@
                             <polyline points="12 6 12 12 16 14"></polyline>
                         </svg>
                         <span>History</span>
+                        <span class="menu-shortcut">Ctrl+H</span>
+                    </div>
+
+                    <div class="menu-item" id="menu-bookmarks">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                        </svg>
+                        <span>Bookmarks</span>
+                    </div>
+
+                    <div class="menu-item" id="menu-downloads">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>Downloads</span>
+                        <span class="menu-shortcut">Ctrl+J</span>
                     </div>
 
                     <div class="menu-item" id="menu-extensions">
@@ -176,21 +203,41 @@
                     </svg>
                 </div>
                 <h1>Welcome to Next-Gen Browser</h1>
-                <p class="welcome-subtitle">Secure. Fast. Private.</p>
+                <p class="welcome-subtitle">Secure. Fast. Private. Ad-Free.</p>
+
+                <div class="welcome-search-box">
+                    <input type="text" class="welcome-search-input" placeholder="Search the web or type a URL (e.g. wikipedia.org)..."
+                        onkeydown="if(event.key==='Enter' && this.value.trim()){ searchFor(this.value.trim()); }" />
+                    <button class="welcome-search-btn"
+                        onclick="const inp = this.previousElementSibling; if(inp && inp.value.trim()){ searchFor(inp.value.trim()); }">Search</button>
+                </div>
 
                 <div class="quick-links">
                     <div class="quick-link" onclick="searchFor('latest technology news')">
                         <div class="quick-link-icon">📰</div>
                         <div class="quick-link-text">Tech News</div>
                     </div>
-                    <div class="quick-link" onclick="searchFor('weather today')">
-                        <div class="quick-link-icon">🌤️</div>
-                        <div class="quick-link-text">Weather</div>
+                    <div class="quick-link" onclick="searchFor('https://en.wikipedia.org')">
+                        <div class="quick-link-icon">📚</div>
+                        <div class="quick-link-text">Wikipedia</div>
                     </div>
-                    <div class="quick-link" onclick="searchFor('trending topics')">
-                        <div class="quick-link-icon">🔥</div>
-                        <div class="quick-link-text">Trending</div>
+                    <div class="quick-link" onclick="searchFor('https://developer.mozilla.org')">
+                        <div class="quick-link-icon">💻</div>
+                        <div class="quick-link-text">MDN Docs</div>
                     </div>
+                    <div class="quick-link" onclick="searchFor('trending AI developments')">
+                        <div class="quick-link-icon">🚀</div>
+                        <div class="quick-link-text">AI Trends</div>
+                    </div>
+                </div>
+
+                <div class="shortcuts-bar">
+                    <span><kbd>Ctrl+T</kbd> New Tab</span>
+                    <span><kbd>Ctrl+W</kbd> Close</span>
+                    <span><kbd>Ctrl+Shift+T</kbd> Reopen</span>
+                    <span><kbd>Ctrl+D</kbd> Bookmark</span>
+                    <span><kbd>Ctrl+H</kbd> History</span>
+                    <span><kbd>Ctrl+J</kbd> Downloads</span>
                 </div>
             </div>
         </div>
@@ -409,12 +456,31 @@
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/adblocker-manager.js') }}?v=1"></script>
-    <script src="{{ url_for('static', filename='js/extensions-manager.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/downloads-manager.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/history-manager.js') }}?v=1"></script>
+    <!-- Bookmarks Modal -->
+    <div id="bookmarks-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Bookmarks</h2>
+                <button id="close-bookmarks" class="close-button">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="history-tools">
+                    <input type="text" id="bookmarks-search" placeholder="Search bookmarks..." class="search-input">
+                </div>
+                <div id="bookmarks-list" class="history-list">
+                    <!-- Bookmarks injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/adblocker-manager.js') }}?v=2"></script>
+    <script src="{{ url_for('static', filename='js/extensions-manager.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/downloads-manager.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/history-manager.js') }}?v=2"></script>
+    <script src="{{ url_for('static', filename='js/bookmarks-manager.js') }}?v=1"></script>
     <script src="{{ url_for('static', filename='js/password-manager.js') }}?v=4"></script>
-    <script src="{{ url_for('static', filename='js/app.js') }}?v=4"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}?v=5"></script>
 
 
 </body>

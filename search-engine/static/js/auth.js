@@ -91,6 +91,35 @@ async function handleAuth(event) {
     }
 }
 
+async function handleGuestLogin() {
+    const errorMsg = document.getElementById('error-msg');
+    const guestBtn = document.getElementById('guestBtn');
+    if (guestBtn) {
+        guestBtn.disabled = true;
+        guestBtn.innerText = 'Starting Guest Session...';
+    }
+    try {
+        const response = await fetch(`${API_URL}/api/guest`, {
+            method: 'POST',
+            credentials: 'include'
+        });
+        if (response.ok) {
+            window.location.href = '/';
+        } else {
+            const data = await response.json().catch(() => ({}));
+            errorMsg.innerText = data.error || 'Could not start guest session.';
+        }
+    } catch (err) {
+        errorMsg.innerText = 'Cannot connect to server. Please try again.';
+        console.error('Guest login error:', err);
+    } finally {
+        if (guestBtn) {
+            guestBtn.disabled = false;
+            guestBtn.innerText = 'Continue as Guest (Demo Mode)';
+        }
+    }
+}
+
 // Add keyboard shortcut to toggle between login/register
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Tab' && e.shiftKey) {

@@ -1,10 +1,11 @@
 // Main Browser Application JavaScript
-const API_URL = 'http://127.0.0.1:5000'; // Force local backend URL
+const API_URL = ''; // Relative to current origin (works on localhost, 127.0.0.1, or reverse proxy)
 const isElectron = navigator.userAgent.toLowerCase().includes(' electron/');
 
 // === STATE MANAGEMENT ===
 const state = {
     tabs: [],
+    closedTabs: [],
     activeTabId: null,
     user: null,
     isLoading: false
@@ -212,6 +213,10 @@ class Tab {
         this.addToHistory({ type: 'page', value: url });
         this.updateTitle(url); // Temporary until page loads
         saveTabs();
+        if (window.bookmarksManager) window.bookmarksManager.updateStarState();
+        if (window.extensionsManager && window.extensionsManager.notifyNavigate) {
+            window.extensionsManager.notifyNavigate(url);
+        }
     }
 
     addToHistory(item) {
@@ -242,6 +247,7 @@ function switchTab(id) {
             // Update controls
             elements.addressBar.value = tab.currentUrl;
             updateNavButtons();
+            if (window.bookmarksManager) window.bookmarksManager.updateStarState();
         } else {
             tab.tabElement.classList.remove('active');
             tab.contentElement.style.display = 'none';
@@ -255,6 +261,15 @@ function closeTab(id) {
     if (index === -1) return;
 
     const tab = state.tabs[index];
+
+    if (!tab.isIncognito) {
+        state.closedTabs.push({
+            title: tab.title,
+            currentUrl: tab.currentUrl,
+            view: tab.view
+        });
+        if (state.closedTabs.length > 15) state.closedTabs.shift();
+    }
 
     // Remove DOM
     tab.tabElement.remove();
@@ -438,8 +453,15 @@ function setupGlobalListeners() {
     elements.newIncognitoTabBtn.addEventListener('click', () => createNewTab(true));
 
     elements.addressBar.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') handleSearch(elements.addressBar.value);
+        if (e.key === 'Enter') {
+            hideOmniboxSuggestions();
+            handleSearch(elements.addressBar.value);
+        } else if (e.key === 'Escape') {
+            hideOmniboxSuggestions();
+        }
     });
+
+    setupOmnibox();
 
     elements.backBtn.addEventListener('click', () => {
         const tab = getActiveTab();
@@ -461,8 +483,15 @@ function setupGlobalListeners() {
         const tab = getActiveTab();
         if (tab) {
             if (tab.view === 'browser') {
-                if (isElectron) tab.webview.reload();
-                else tab.iframe.contentWindow.location.reload();
+                if (isElectron && tab.webview) {
+                    tab.webview.reload();
+                } else if (tab.iframe) {
+                    try {
+                        tab.iframe.contentWindow.location.reload();
+                    } catch (_) {
+                        tab.loadUrl(tab.currentUrl);
+                    }
+                }
             } else if (tab.view === 'search') {
                 handleSearch(tab.currentUrl);
             }
@@ -528,6 +557,30 @@ function setupGlobalListeners() {
 
 
 
+    // Menu item: Bookmarks
+    const menuBookmarks = document.getElementById('menu-bookmarks');
+    if (menuBookmarks) {
+        menuBookmarks.addEventListener('click', () => {
+            elements.dropdownMenu.style.display = 'none';
+            elements.menuBtn.classList.remove('active');
+            if (window.bookmarksManager) {
+                window.bookmarksManager.open();
+            }
+        });
+    }
+
+    // Menu item: Downloads
+    const menuDownloads = document.getElementById('menu-downloads');
+    if (menuDownloads) {
+        menuDownloads.addEventListener('click', () => {
+            elements.dropdownMenu.style.display = 'none';
+            elements.menuBtn.classList.remove('active');
+            if (window.downloadsManager) {
+                window.downloadsManager.open();
+            }
+        });
+    }
+
     // Menu item: Extensions
     const menuExtensions = document.getElementById('menu-extensions');
     if (menuExtensions) {
@@ -540,14 +593,144 @@ function setupGlobalListeners() {
         });
     }
 
+    // Global Keyboard Shortcuts
+    document.addEventListener('keydown', (e) => {
+        const ctrl = e.ctrlKey || e.metaKey;
+        if (!ctrl) return;
+
+        const key = e.key.toLowerCase();
+        if (key === 't' && e.shiftKey) {
+            e.preventDefault();
+            reopenClosedTab();
+        } else if (key === 't') {
+            e.preventDefault();
+            createNewTab(false);
+        } else if (key === 'w') {
+            e.preventDefault();
+            if (state.activeTabId) closeTab(state.activeTabId);
+        } else if (key === 'l') {
+            e.preventDefault();
+            elements.addressBar.focus();
+            elements.addressBar.select();
+        } else if (key === 'd') {
+            e.preventDefault();
+            window.bookmarksManager?.toggleCurrentBookmark();
+        } else if (key === 'h') {
+            e.preventDefault();
+            window.historyManager?.open();
+        } else if (key === 'j') {
+            e.preventDefault();
+            window.downloadsManager?.open();
+        } else if (key === 'r') {
+            e.preventDefault();
+            elements.reloadBtn.click();
+        }
+    });
+
     // Global search helper
-
-
-
     window.searchFor = (query) => {
         elements.addressBar.value = query;
         handleSearch(query);
     };
+}
+
+function reopenClosedTab() {
+    const last = state.closedTabs.pop();
+    if (!last) {
+        showToast('No recently closed tabs', 'info');
+        return;
+    }
+    const id = Date.now().toString();
+    const tab = new Tab(id, false);
+    state.tabs.push(tab);
+    switchTab(id);
+    if (last.currentUrl) {
+        if (last.view === 'browser') tab.loadUrl(last.currentUrl);
+        else if (last.view === 'search') performSearch(last.currentUrl, tab);
+    }
+    saveTabs();
+}
+
+let _omniboxCache = [];
+async function refreshOmniboxCache() {
+    try {
+        const res = await fetch(`${API_URL}/api/history`, { credentials: 'include' });
+        if (res.ok) _omniboxCache = await res.json();
+    } catch (_) {}
+}
+
+function setupOmnibox() {
+    const box = document.getElementById('omnibox-suggestions');
+    if (!box) return;
+
+    elements.addressBar.addEventListener('focus', () => {
+        refreshOmniboxCache();
+    });
+
+    elements.addressBar.addEventListener('input', () => {
+        const q = elements.addressBar.value.trim().toLowerCase();
+        if (!q) {
+            hideOmniboxSuggestions();
+            return;
+        }
+        const suggestions = [];
+        const seen = new Set();
+
+        const bookmarks = window.bookmarksManager?.allBookmarks || [];
+        for (const b of bookmarks) {
+            if (b.title.toLowerCase().includes(q) || b.url.toLowerCase().includes(q)) {
+                if (!seen.has(b.url)) {
+                    seen.add(b.url);
+                    suggestions.push({ icon: '⭐', label: b.title, value: b.url });
+                }
+            }
+            if (suggestions.length >= 4) break;
+        }
+
+        for (const h of _omniboxCache) {
+            if (h.url && h.url.toLowerCase().includes(q) && !seen.has(h.url)) {
+                seen.add(h.url);
+                suggestions.push({
+                    icon: h.type === 'search' ? '🔍' : '🕒',
+                    label: h.url,
+                    value: h.url
+                });
+            }
+            if (suggestions.length >= 7) break;
+        }
+
+        if (suggestions.length === 0) {
+            hideOmniboxSuggestions();
+            return;
+        }
+
+        box.innerHTML = suggestions.map(s => `
+            <div class="omnibox-item" data-val="${escapeHtml(s.value)}">
+                <span class="omnibox-icon">${s.icon}</span>
+                <span class="omnibox-label">${escapeHtml(s.label)}</span>
+            </div>
+        `).join('');
+        box.style.display = 'block';
+
+        box.querySelectorAll('.omnibox-item').forEach(item => {
+            item.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                const val = item.dataset.val;
+                elements.addressBar.value = val;
+                hideOmniboxSuggestions();
+                handleSearch(val);
+            });
+        });
+    });
+
+    elements.addressBar.addEventListener('blur', () => {
+        setTimeout(hideOmniboxSuggestions, 150);
+    });
+}
+
+function hideOmniboxSuggestions() {
+    const box = document.getElementById('omnibox-suggestions');
+    if (box) box.style.display = 'none';
 }
 
 function restoreState(tab) {

@@ -46,7 +46,7 @@ const DownloadsManager = {
 
     async recordDownload(downloadInfo) {
         try {
-            const response = await fetch('http://127.0.0.1:5000/api/downloads', {
+            const response = await fetch('/api/downloads', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
@@ -79,7 +79,7 @@ const DownloadsManager = {
 
     async loadDownloads() {
         try {
-            const response = await fetch('http://127.0.0.1:5000/api/downloads', {
+            const response = await fetch('/api/downloads', {
                 credentials: 'include'
             });
 
@@ -246,7 +246,7 @@ const DownloadsManager = {
         }
 
         try {
-            const response = await fetch(`http://127.0.0.1:5000/api/downloads/${id}`, {
+            const response = await fetch(`/api/downloads/${id}`, {
                 method: 'DELETE',
                 credentials: 'include'
             });
@@ -276,7 +276,7 @@ const DownloadsManager = {
         }
 
         try {
-            const response = await fetch('http://127.0.0.1:5000/api/downloads', {
+            const response = await fetch('/api/downloads', {
                 method: 'DELETE',
                 credentials: 'include'
             });
